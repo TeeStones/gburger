@@ -1,13 +1,15 @@
-import { route, json, readJson, clientIp } from "@/lib/http";
-import { rateLimit } from "@/lib/rate-limit";
-import { checkoutSchema, createOrder, publicOrder } from "@/lib/orders";
+import { route, json, HttpError } from "@/lib/http";
+import { getOrder, publicOrder } from "@/lib/orders";
+import { timingSafeEqual } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
-export const POST = route(async (req) => {
-  await rateLimit(`order:${clientIp(req)}`, 12, 3600);
-  const input = checkoutSchema.parse(await readJson(req));
-  const order = await createOrder(input);
-  // The tracking token is only ever returned to the person who placed the order.
-  return json({ order: publicOrder(order) }, 201);
+export const GET = route<{ id: string }>(async (req, { params }) => {
+  const token = req.nextUrl.searchParams.get("t") ?? "";
+  const order = await getOrder(params.id.toUpperCase());
+  const a = Buffer.from(token);
+  const b = Buffer.from(order?.trackToken ?? "x".repeat(32));
+  // Same error for "no such order" and "wrong token" so order numbers can't be probed.
+  if (!order || a.length !== b.length || !timingSafeEqual(a, b)) throw new HttpError(404, "Order not found");
+  return json({ order: publicOrder(order) });
 });
