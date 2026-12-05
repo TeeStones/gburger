@@ -157,7 +157,8 @@ export default function OrderTracker({ id, token, settings }: { id: string; toke
           {order.lines.map((l, i) => (
             <li key={i} className="flex justify-between gap-4">
               <span>
-                {l.qty}× {l.name}
+                {l.qty}× {l.name}{l.choice ? ` (${l.choice})` : ""}
+                {l.note && <span className="block text-xs text-amber-200">Note: {l.note}</span>}
                 {l.removed.length > 0 && <span className="block text-xs text-zinc-400">No {l.removed.join(", ").toLowerCase()}</span>}
                 {l.extras.map((e) => (
                   <span key={e.id} className="block text-xs text-zinc-400">+ {e.qty}× {e.name}</span>
