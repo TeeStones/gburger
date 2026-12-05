@@ -56,6 +56,7 @@ export interface OrderLine {
   qty: number;
   unitPrice: number;
   removed: string[]; // ingredient names removed by customer
+  choice?: string; // e.g. selected flavour
   extras: { id: string; name: string; price: number; qty: number }[];
   note?: string;
   lineTotal: number;
@@ -161,6 +162,8 @@ export interface CatalogEntryView {
   available: boolean;
   /** Customer-facing reason when not available. */
   reason?: string;
+  /** A required pick-one choice (e.g. soft drink flavour). Each option follows an ingredient's availability. */
+  choice?: { label: string; options: { id: string; name: string; available: boolean }[] };
   removable: { id: string; name: string }[];
   /** Non-essential ingredients that are currently missing and will be left out. */
   without: string[];
