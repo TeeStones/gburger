@@ -26,6 +26,10 @@ const INGREDIENTS: Ingredient[] = [
   { id: "potato-bun", name: "Soft potato bun" },
   { id: "fries", name: "Premium fries" },
   { id: "ketchup", name: "Ketchup" },
+  { id: "coke", name: "Coke" },
+  { id: "fanta", name: "Fanta" },
+  { id: "pepsi", name: "Pepsi" },
+  { id: "sprite", name: "Sprite" },
 ];
 
 const ess = (id: string) => ({ id, essential: true });
@@ -140,16 +144,35 @@ const PRODUCTS: Product[] = [...BASE_PRODUCTS, ...DRINK_PRODUCTS];
  * HSETNX means an item the admin already edited (e.g. a changed price) is never overwritten.
  * Runs once per server instance, and is a no-op once the marker key exists.
  */
+const POP_FLAVOURS: Ingredient[] = [
+  { id: "coke", name: "Coke" },
+  { id: "fanta", name: "Fanta" },
+  { id: "pepsi", name: "Pepsi" },
+  { id: "sprite", name: "Sprite" },
+];
+
+/** Required pick-one choices. Each option is an ingredient, so staff can mark a flavour out of stock. */
+const PRODUCT_CHOICES: Record<string, { label: string; options: { id: string; name: string }[] }> = {
+  "pop-drinks": { label: "Flavour", options: POP_FLAVOURS.map((f) => ({ id: f.id, name: f.name })) },
+};
+
 let migrated: Promise<void> | null = null;
 export function ensureMenuMigrations(): Promise<void> {
   if (!migrated) {
     migrated = (async () => {
       const r = redis();
-      if (await r.exists("meta:migrated:drinks:v1")) return;
-      const tx = r.multi();
-      for (const p of DRINK_PRODUCTS) tx.hsetnx(K.products, p.id, JSON.stringify(p));
-      tx.set("meta:migrated:drinks:v1", String(Date.now()));
-      await tx.exec();
+      if (!(await r.exists("meta:migrated:drinks:v1"))) {
+        const tx = r.multi();
+        for (const p of DRINK_PRODUCTS) tx.hsetnx(K.products, p.id, JSON.stringify(p));
+        tx.set("meta:migrated:drinks:v1", String(Date.now()));
+        await tx.exec();
+      }
+      if (!(await r.exists("meta:migrated:pop:v1"))) {
+        const tx = r.multi();
+        for (const f of POP_FLAVOURS) tx.hsetnx(K.ingredients, f.id, JSON.stringify(f));
+        tx.set("meta:migrated:pop:v1", String(Date.now()));
+        await tx.exec();
+      }
     })().catch((e) => {
       migrated = null; // try again on the next request
       throw e;
@@ -226,10 +249,15 @@ export function buildMenuView(cat: Awaited<ReturnType<typeof getCatalog>>): Menu
     const own = avail(cat.availability, `product:${p.id}`);
     const missingEssential = p.recipe.filter((l) => l.essential && !ingOk(l.id));
     const without = p.recipe.filter((l) => !l.essential && !ingOk(l.id)).map((l) => ingName.get(l.id) ?? l.id);
+    const def = PRODUCT_CHOICES[p.id];
+    const choice = def
+      ? { label: def.label, options: def.options.map((o) => ({ id: o.id, name: o.name, available: ingOk(o.id) })) }
+      : undefined;
     let reason: string | undefined;
     if (p.price === null) reason = "Price coming soon";
     else if (own !== "available") reason = STATUS_TEXT[own];
     else if (missingEssential.length) reason = `Unavailable: ${missingEssential.map((l) => ingName.get(l.id) ?? l.id).join(", ")} ${missingEssential.length > 1 ? "are" : "is"} out`;
+    if (!reason && choice && !choice.options.some((o) => o.available)) reason = `All ${choice.label.toLowerCase()}s are out`;
     return {
       id: p.id,
       name: p.name,
@@ -242,6 +270,7 @@ export function buildMenuView(cat: Awaited<ReturnType<typeof getCatalog>>): Menu
         .filter((l) => !l.essential && ingOk(l.id))
         .map((l) => ({ id: l.id, name: ingName.get(l.id) ?? l.id })),
       without,
+      choice,
     };
   });
 
