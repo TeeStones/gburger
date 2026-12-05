@@ -29,8 +29,9 @@ export const checkoutSchema = z.object({
         productId: z.string().max(60),
         qty: z.number().int().min(1).max(20),
         removed: z.array(z.string().max(60)).max(12).default([]),
+        choiceId: z.string().max(60).optional(),
         extras: z.array(z.object({ id: z.string().max(60), qty: z.number().int().min(1).max(5) })).max(6).default([]),
-        note: z.string().trim().max(140).optional(),
+        note: z.string().trim().max(200).optional(),
       }),
     )
     .min(1, "Your cart is empty")
@@ -103,6 +104,13 @@ export async function createOrder(raw: CheckoutInput): Promise<Order> {
       const p = view.products.find((x) => x.id === it.productId);
       if (!p || p.price === null) throw new HttpError(409, "An item in your cart is no longer on the menu.");
       if (!p.available) throw new HttpError(409, `${p.name} is not available right now (${p.reason}). Please remove it.`);
+      let choiceName: string | undefined;
+      if (p.choice) {
+        const o = p.choice.options.find((x) => x.id === it.choiceId);
+        if (!o) throw new HttpError(409, `${p.name}: please choose a ${p.choice.label.toLowerCase()}.`);
+        if (!o.available) throw new HttpError(409, `${o.name} is not available right now. Please choose another ${p.choice.label.toLowerCase()}.`);
+        choiceName = o.name;
+      }
       const removedNames: string[] = [];
       for (const rid of it.removed) {
         const opt = p.removable.find((x) => x.id === rid);
@@ -126,6 +134,7 @@ export async function createOrder(raw: CheckoutInput): Promise<Order> {
         removed: removedNames,
         extras: extraLines,
         note: it.note || undefined,
+        choice: choiceName,
         lineTotal: perUnit * it.qty,
       });
     }
