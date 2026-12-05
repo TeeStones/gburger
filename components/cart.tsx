@@ -9,6 +9,7 @@ export interface CartLine {
   unitPrice: number;
   qty: number;
   removed: { id: string; name: string }[];
+  choice?: { id: string; name: string };
   extras: { id: string; name: string; price: number; qty: number }[];
   note?: string;
 }
@@ -54,7 +55,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const add = useCallback((l: Omit<CartLine, "key">) => {
     setLines((cur) => {
-      const sig = JSON.stringify([l.productId, l.removed.map((r) => r.id).sort(), l.extras.map((e) => [e.id, e.qty]).sort(), l.note ?? ""]);
+      const sig = JSON.stringify([l.productId, l.removed.map((r) => r.id).sort(), l.extras.map((e) => [e.id, e.qty]).sort(), l.note ?? "", l.choice?.id ?? ""]);
       const hit = cur.find((c) => c.key === sig);
       if (hit) return cur.map((c) => (c.key === sig ? { ...c, qty: Math.min(20, c.qty + l.qty) } : c));
       return [...cur, { ...l, key: sig }];
