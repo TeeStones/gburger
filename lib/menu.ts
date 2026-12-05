@@ -31,7 +31,7 @@ const INGREDIENTS: Ingredient[] = [
 const ess = (id: string) => ({ id, essential: true });
 const opt = (id: string) => ({ id, essential: false });
 
-const PRODUCTS: Product[] = [
+const BASE_PRODUCTS: Product[] = [
   {
     id: "house-beef",
     name: "House Beef Burger",
@@ -113,6 +113,51 @@ const PRODUCTS: Product[] = [
   },
 ];
 
+// Drinks menu supplied by the owner (prices in naira). Drinks have no tracked ingredients; availability is toggled per item.
+const drink = (id: string, name: string, category: Product["category"], price: number, sort: number, description = ""): Product => ({
+  id, name, description, category, price, sort, recipe: [],
+});
+const DRINK_PRODUCTS: Product[] = [
+  drink("espresso", "Espresso", "cafe", 2000, 20),
+  drink("cappuccino", "Cappuccino", "cafe", 4000, 21),
+  drink("americano", "Americano", "cafe", 3000, 22),
+  drink("mocha", "Mocha", "cafe", 4000, 23),
+  drink("frappuccino", "Frappuccino", "cafe", 6500, 24),
+  drink("caramel-frappuccino", "Caramel Frappuccino", "cafe", 6500, 25),
+  drink("tea", "Tea", "cafe", 2500, 26),
+  drink("spanish-iced-latte", "Spanish Iced Latte", "cafe", 4000, 27),
+  drink("strawberry-shake", "Strawberry Shake", "shakes", 6500, 30),
+  drink("vanilla-shake", "Vanilla Shake", "shakes", 6500, 31),
+  drink("chocolate-shake", "Chocolate Shake", "shakes", 6500, 32),
+  drink("cocktail-shake", "Cocktail Shake", "shakes", 6500, 33, "Vanilla, strawberry and chocolate mix"),
+  drink("bottled-water", "Bottled Water", "drinks", 300, 40),
+  drink("pop-drinks", "Pop Drinks", "drinks", 500, 41),
+];
+const PRODUCTS: Product[] = [...BASE_PRODUCTS, ...DRINK_PRODUCTS];
+
+/**
+ * Adds menu items that were introduced after a database was first seeded.
+ * HSETNX means an item the admin already edited (e.g. a changed price) is never overwritten.
+ * Runs once per server instance, and is a no-op once the marker key exists.
+ */
+let migrated: Promise<void> | null = null;
+export function ensureMenuMigrations(): Promise<void> {
+  if (!migrated) {
+    migrated = (async () => {
+      const r = redis();
+      if (await r.exists("meta:migrated:drinks:v1")) return;
+      const tx = r.multi();
+      for (const p of DRINK_PRODUCTS) tx.hsetnx(K.products, p.id, JSON.stringify(p));
+      tx.set("meta:migrated:drinks:v1", String(Date.now()));
+      await tx.exec();
+    })().catch((e) => {
+      migrated = null; // try again on the next request
+      throw e;
+    });
+  }
+  return migrated;
+}
+
 const EXTRAS: Extra[] = [
   { id: "extra-patty", name: "Extra beef patty", price: 1500, ingredientId: "beef-patty", sort: 1 },
   { id: "extra-cheese", name: "Extra cheese", price: 1000, ingredientId: "cheese", sort: 2 },
@@ -148,6 +193,7 @@ export async function getAvailabilityMap(): Promise<Record<string, Availability>
 }
 
 export async function getCatalog() {
+  await ensureMenuMigrations();
   const [products, extras, ingredients, availability] = await Promise.all([
     readHash<Product>(K.products),
     readHash<Extra>(K.extras),
