@@ -6,12 +6,27 @@ let client: Redis | null = null;
  * Redis is the ONLY persistent store in this project (Upstash Redis over REST, which works on Vercel).
  * Credentials are read on the server only and are never sent to the browser.
  */
+function findEnv(patterns: RegExp[]): string | undefined {
+  for (const re of patterns) {
+    const key = Object.keys(process.env).find((k) => re.test(k) && process.env[k]);
+    if (key) return process.env[key];
+  }
+  return undefined;
+}
+
+/** Names (never values) of Redis-related variables, for the /api/health check. */
+export function redisEnvNames(): string[] {
+  return Object.keys(process.env).filter((k) => /(REDIS|KV_|UPSTASH)/.test(k));
+}
+
 export function redis(): Redis {
   if (client) return client;
-  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+  // Accepts Upstash's own names or Vercel's KV_ names, with or without a custom prefix
+  // (e.g. STORAGE_KV_REST_API_URL). The read-only token is deliberately not matched.
+  const url = findEnv([/(^|_)UPSTASH_REDIS_REST_URL$/, /(^|_)KV_REST_API_URL$/]);
+  const token = findEnv([/(^|_)UPSTASH_REDIS_REST_TOKEN$/, /(^|_)KV_REST_API_TOKEN$/]);
   if (!url || !token) {
-    throw new Error("Redis is not configured. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.");
+    throw new Error("Redis is not configured. No Upstash/KV REST URL and token variables were found.");
   }
   client = new Redis({ url, token });
   return client;
