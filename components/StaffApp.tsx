@@ -237,7 +237,7 @@ function OrderCard({ o, poll, onChanged }: { o: Order; poll: Poll; onChanged: ()
   }
   const status = (to: string, msg: string) => patch({ action: "status", to }, msg);
 
-  const summary = `Order ${o.id} · ${o.customer.name} ${o.customer.phone} · pickup ${o.pickup.slotLabel}\n${o.lines.map((l) => `${l.qty}x ${l.name}${l.removed.length ? ` (no ${l.removed.join(", ")})` : ""}${l.extras.length ? ` +${l.extras.map((e) => `${e.qty}x ${e.name}`).join(", ")}` : ""}`).join("\n")}\nTotal ${naira(o.total)} · payment: ${PAY_LABEL[o.payment.status]}`;
+  const summary = `Order ${o.id} · ${o.customer.name} ${o.customer.phone} · pickup ${o.pickup.slotLabel}\n${o.lines.map((l) => `${l.qty}x ${l.name}${l.choice ? ` (${l.choice})` : ""}${l.removed.length ? ` (no ${l.removed.join(", ")})` : ""}${l.extras.length ? ` +${l.extras.map((e) => `${e.qty}x ${e.name}`).join(", ")}` : ""}${l.note ? ` [NOTE: ${l.note}]` : ""}`).join("\n")}\nTotal ${naira(o.total)} · payment: ${PAY_LABEL[o.payment.status]}`;
   const wa = `https://wa.me/${poll.settings.whatsappNumber}?text=${encodeURIComponent(summary)}`;
   const pay = o.payment.status;
   const open = OPEN.includes(o.status);
@@ -263,9 +263,10 @@ function OrderCard({ o, poll, onChanged }: { o: Order; poll: Poll; onChanged: ()
         {o.lines.map((l, i) => (
           <li key={i}>
             <span className="font-semibold">{l.qty}× {l.name}</span> <span className="text-zinc-400">{naira(l.lineTotal)}</span>
+            {l.choice && <span className="block text-sky-200">{l.choice}</span>}
             {l.removed.length > 0 && <span className="block text-amber-200">NO {l.removed.join(", ").toUpperCase()}</span>}
             {l.extras.map((e) => <span key={e.id} className="block text-emerald-200">+ {e.qty}× {e.name}</span>)}
-            {l.note && <span className="block italic text-zinc-300">“{l.note}”</span>}
+            {l.note && <span className="block font-semibold text-amber-200">ALLERGIES / NOTES: {l.note}</span>}
           </li>
         ))}
       </ul>
