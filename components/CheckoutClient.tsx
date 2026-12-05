@@ -61,6 +61,11 @@ export default function CheckoutClient() {
       if (!p || p.price === null) out[l.key] = "No longer on the menu";
       else if (!p.available) out[l.key] = p.reason ?? "Unavailable";
       else {
+        if (p.choice) {
+          const o = p.choice.options.find((x) => x.id === l.choice?.id);
+          if (!l.choice) out[l.key] = "Choose a flavour: remove this item and add it again";
+          else if (!o || !o.available) out[l.key] = `${l.choice.name} is unavailable`;
+        }
         const bad = l.extras.find((e) => !data.menu.extras.find((x) => x.id === e.id)?.available);
         if (bad) out[l.key] = `${bad.name} is unavailable`;
         const goneRemoval = l.removed.find((r) => !p.removable.some((x) => x.id === r.id));
@@ -98,6 +103,7 @@ export default function CheckoutClient() {
             productId: l.productId,
             qty: l.qty,
             removed: l.removed.map((r) => r.id),
+            choiceId: l.choice?.id,
             extras: l.extras.map((x) => ({ id: x.id, qty: x.qty })),
             note: l.note,
           })),
@@ -242,13 +248,14 @@ export default function CheckoutClient() {
                 <span className="font-medium">{l.name}</span>
                 <span>{naira(lineTotal(l))}</span>
               </div>
+              {l.choice && <p className="text-xs text-zinc-300">{l.choice.name}</p>}
               {l.removed.length > 0 && <p className="text-xs text-zinc-400">No {l.removed.map((r) => r.name.toLowerCase()).join(", ")}</p>}
               {l.extras.map((e) => (
                 <p key={e.id} className="text-xs text-zinc-400">
                   + {e.qty}× {e.name}
                 </p>
               ))}
-              {l.note && <p className="text-xs italic text-zinc-400">“{l.note}”</p>}
+              {l.note && <p className="text-xs italic text-amber-200">Allergies / unwanted: {l.note}</p>}
               {problems[l.key] && (
                 <p role="alert" className="mt-1 text-xs text-red-300">
                   {problems[l.key]}
