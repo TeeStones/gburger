@@ -38,6 +38,9 @@ export default function MenuClient() {
   const groups: { title: string; key: CatalogEntryView["category"] }[] = [
     { title: "Burgers", key: "burgers" },
     { title: "Sides", key: "sides" },
+    { title: "G Cafe", key: "cafe" },
+    { title: "Milk Shakes", key: "shakes" },
+    { title: "Drinks", key: "drinks" },
   ];
 
   return (
