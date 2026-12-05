@@ -101,6 +101,7 @@ function Customise({ product, menu, onClose }: { product: CatalogEntryView; menu
   const [removed, setRemoved] = useState<string[]>([]);
   const [extras, setExtras] = useState<Record<string, number>>({});
   const [note, setNote] = useState("");
+  const [choiceId, setChoiceId] = useState("");
   const showExtras = product.category === "burgers";
 
   useEffect(() => {
@@ -125,6 +126,23 @@ function Customise({ product, menu, onClose }: { product: CatalogEntryView; menu
             ✕
           </button>
         </div>
+
+        {product.choice && (
+          <fieldset className="mt-5">
+            <legend className="label">Choose a {product.choice.label.toLowerCase()} (required)</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {product.choice.options.map((o) => (
+                <label key={o.id} className={`flex min-h-[44px] items-center gap-3 rounded-xl border px-3 ${o.available ? "border-white/10" : "border-white/5 text-zinc-500"}`}>
+                  <input type="radio" name="choice" className="h-5 w-5 accent-amber-500" disabled={!o.available} checked={choiceId === o.id} onChange={() => setChoiceId(o.id)} />
+                  <span>
+                    {o.name}
+                    {!o.available && <span className="block text-xs">Out of stock</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         {product.removable.length > 0 && (
           <fieldset className="mt-5">
@@ -175,9 +193,9 @@ function Customise({ product, menu, onClose }: { product: CatalogEntryView; menu
         )}
 
         <label className="label mt-5" htmlFor="note">
-          Note for the kitchen (optional)
+          Allergies, unwanted ingredients
         </label>
-        <input id="note" className="field" maxLength={140} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. well done patty" />
+        <input id="note" className="field" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g no onions, nut allergy" />
 
         <div className="mt-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
@@ -193,8 +211,10 @@ function Customise({ product, menu, onClose }: { product: CatalogEntryView; menu
           </div>
           <button
             className="btn-primary"
+            disabled={Boolean(product.choice) && !choiceId}
             onClick={() => {
               add({
+                choice: product.choice?.options.find((o) => o.id === choiceId),
                 productId: product.id,
                 name: product.name,
                 unitPrice: product.price ?? 0,
