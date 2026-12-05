@@ -17,7 +17,7 @@ export interface Product {
   id: string;
   name: string;
   description: string;
-  category: "burgers" | "sides";
+  category: "burgers" | "sides" | "cafe" | "shakes" | "drinks";
   /** Naira. null = price not set yet, product cannot be ordered. */
   price: number | null;
   sort: number;
