@@ -26,7 +26,7 @@ function Burger({ rig, shared, pointer, coarse }: { rig: Rig; shared: Shared; po
   const group = useRef<THREE.Group>(null);
   const mats = useRef(new Map<string, THREE.ShaderMaterial>());
   const tops = useRef(new Map<string, { obj: THREE.Object3D; rest: number }>());
-  const cur = useRef(STEPS.map((_, i) => (i === 0 ? 1 : 0)));
+  const cur = useRef<number[]>(STEPS.map((_, i) => (i === 0 ? 1 : 0)));
   const cam = useRef({ dist: rig.dist, elev: rig.elev, look: rig.look, x: 0 });
 
   useLayoutEffect(() => {
@@ -147,7 +147,7 @@ export default function BurgerStage({ trigger, onFail }: { trigger: HTMLElement;
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
     const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
-    lenis.on("scroll", ScrollTrigger.update);
+    lenis.on("scroll", () => ScrollTrigger.update());
     const tick = (time: number) => lenis.raf(time * 1000);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
